@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eğitim Analiz & Yönetim Portalı</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (xlsx) for reading Excel files -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body, input, select, button, textarea, table {
+            font-family: 'Calibri', 'Segoe UI', Candara, Optima, Arial, sans-serif !important;
+        }
+        
+        /* Custom Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .tab-btn.active {
+            background-color: #3b82f6;
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.25);
+        }
+
+        .drop-zone--over {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col md:flex-row antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- LEFT SIDEBAR NAVIGATION -->
+    <aside class="w-full md:w-64 bg-slate-900 text-slate-300 flex-shrink-0 border-r border-slate-800 flex flex-col justify-between shadow-xl">
+        <div>
+            <!-- App Logo / Header -->
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-lg font-bold text-xl">
+                        <i class="fa-solid fa-graduation-cap text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-white font-bold text-lg leading-tight">Eğitim Portalı</h1>
+                        <p class="text-xs text-slate-400" id="sidebarSubtext">Excel Veri Analizi</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="p-3 space-y-1">
+                <button onclick="switchTab('overview')" id="nav-overview" class="tab-btn active w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-sm transition-all duration-200 hover:bg-slate-800 text-left">
+                    <i class="fa-solid fa-chart-pie w-5 text-center text-blue-400"></i>
+                    <span>Genel Bakış & KPI</span>
+                </button>
+                <button onclick="switchTab('trainers')" id="nav-trainers" class="tab-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-sm transition-all duration-200 hover:bg-slate-800 text-left">
+                    <i class="fa-solid fa-user-graduate w-5 text-center text-indigo-400"></i>
+                    <span>Eğitmen Performansı</span>
+                </button>
+                <button onclick="switchTab('analytics')" id="nav-analytics" class="tab-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-sm transition-all duration-200 hover:bg-slate-800 text-left">
+                    <i class="fa-solid fa-chart-line w-5 text-center text-emerald-400"></i>
+                    <span>Proje & Lokasyon</span>
+                </button>
+                <button onclick="switchTab('records')" id="nav-records" class="tab-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-sm transition-all duration-200 hover:bg-slate-800 text-left">
+                    <i class="fa-solid fa-table-list w-5 text-center text-amber-400"></i>
+                    <span>Detaylı Veri Listesi</span>
+                </button>
+                <button onclick="switchTab('executive')" id="nav-executive" class="tab-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-sm transition-all duration-200 hover:bg-slate-800 text-left">
+                    <i class="fa-solid fa-file-contract w-5 text-center text-purple-400"></i>
+                    <span>Yönetici Rapor Özeti</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Sidebar Footer Actions -->
+        <div class="p-4 border-t border-slate-800 space-y-2">
+            <label class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-lg text-xs flex items-center justify-center space-x-2 cursor-pointer transition shadow-md">
+                <i class="fa-solid fa-file-excel text-base"></i>
+                <span id="uploadBtnLabel">Excel Dosyası Yükle</span>
+                <input type="file" id="excelFileInput" accept=".xlsx, .xls" class="hidden" onchange="handleExcelUpload(event)">
+            </label>
+
+            <button onclick="openModal('addRecordModal')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2 px-3 rounded-lg text-xs flex items-center justify-center space-x-2 transition">
+                <i class="fa-solid fa-plus text-blue-400"></i>
+                <span>Manuel Kayıt Ekle</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col overflow-y-auto max-h-screen">
+        
+        <!-- EXCEL DRAG & DROP BANNER -->
+        <div id="uploadBanner" class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 p-4 text-white shadow-inner border-b border-blue-800 transition-all">
+            <div id="dropZone" class="border-2 border-dashed border-blue-400/50 hover:border-blue-300 rounded-xl p-4 text-center bg-blue-950/40 backdrop-blur transition cursor-pointer flex flex-col sm:flex-row items-center justify-between gap-3" onclick="triggerFileInput()">
+                <div class="flex items-center space-x-3 text-left">
+                    <div class="w-10 h-10 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl shrink-0">
+                        <i class="fa-solid fa-file-excel"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-white flex items-center gap-2">
+                            <span>Eğitim Analiz Raporu.xlsx Dosyanızı Yükleyin</span>
+                            <span id="dataStatusBadge" class="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] px-2 py-0.5 rounded-full font-normal">Varsayılan Şablon</span>
+                        </h4>
+                        <p class="text-xs text-slate-300">Dosyanızı buraya sürükleyip bırakın veya bilgisayarınızdan seçin. Tüm veriler anında aktarılacaktır.</p>
+                    </div>
+                </div>
+                <button type="button" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs px-4 py-2 rounded-lg shadow transition whitespace-nowrap">
+                    <i class="fa-solid fa-upload mr-1.5"></i> Excel Dosyası Seç
+                </button>
+            </div>
+        </div>
+
+        <!-- TOP TOOLBAR & DYNAMIC FILTERS -->
+        <header class="bg-white border-b border-slate-200 p-4 sticky top-0 z-20 shadow-sm">
+            <div class="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4">
+                
+                <div class="flex items-center space-x-3">
+                    <h2 id="pageTitle" class="text-xl font-bold text-slate-800 tracking-tight">Genel Bakış</h2>
+                    <span id="recordBadge" class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">0 Kayıt</span>
+                </div>
+
+                <!-- FILTER CONTROLS GRID -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 w-full xl:w-auto text-xs">
+                    
+                    <!-- Filter: Project -->
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1">Proje</label>
+                        <select id="filterProject" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="ALL">Tüm Projeler</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter: Location -->
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1">Lokasyon</label>
+                        <select id="filterLocation" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="ALL">Tüm Lokasyonlar</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter: Month -->
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1">Ay / Dönem</label>
+                        <select id="filterMonth" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="ALL">Tüm Dönemler</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter: Trainer -->
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1">Eğitmen</label>
+                        <select id="filterTrainer" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="ALL">Tüm Eğitmenler</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter: Training Type -->
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1">Eğitim Tipi</label>
+                        <select id="filterTrainingType" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="ALL">Tüm Eğitimler</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter: Contract Type -->
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1">Sözleşme / Kadro</label>
+                        <select id="filterContract" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="ALL">Tüm Türler</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Reset Filters Button -->
+                <button onclick="resetFilters()" class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg flex items-center space-x-1 transition shrink-0">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>Filtreleri Sıfırla</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="p-6 space-y-6 flex-1">
+
+            <!-- SECTION 1: OVERVIEW DASHBOARD -->
+            <section id="sec-overview" class="space-y-6">
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Toplam Katılımcı</p>
+                            <h3 id="kpiTotalParticipants" class="text-3xl font-extrabold text-slate-800 mt-1">0</h3>
+                            <div class="flex flex-wrap gap-1.5 mt-2 text-xs" id="kpiContractBadges">
+                                <span id="kpiBordroCount" class="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">Bordro: 0</span>
+                                <span id="kpiIskurCount" class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">İşkur: 0</span>
+                            </div>
+                        </div>
+                        <div class="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 text-xl font-bold">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Açılan Oturum Sayısı</p>
+                            <h3 id="kpiTotalSessions" class="text-3xl font-extrabold text-slate-800 mt-1">0</h3>
+                            <p class="text-xs text-slate-500 mt-2">Sınıf / Eğitim Oturumu</p>
+                        </div>
+                        <div class="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 text-xl font-bold">
+                            <i class="fa-solid fa-chalkboard-user"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Aktif Eğitmen Sayısı</p>
+                            <h3 id="kpiActiveTrainers" class="text-3xl font-extrabold text-slate-800 mt-1">0</h3>
+                            <p class="text-xs text-slate-500 mt-2">Eğitim Veren Kadro</p>
+                        </div>
+                        <div class="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600 text-xl font-bold">
+                            <i class="fa-solid fa-user-check"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Ortalama Sınıf Büyüklüğü</p>
+                            <h3 id="kpiAvgClassSize" class="text-3xl font-extrabold text-slate-800 mt-1">0</h3>
+                            <p class="text-xs text-slate-500 mt-2">Katılımcı / Oturum</p>
+                        </div>
+                        <div class="w-12 h-12 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 text-xl font-bold">
+                            <i class="fa-solid fa-chart-simple"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Overview Charts Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Chart: Trainers Comparison -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-slate-800">Eğitmen Bazında Katılımcı Dağılımı</h3>
+                            <span class="text-xs text-slate-400">Kişi Sayısı</span>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="chartTrainers"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart: Training Types Share -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-slate-800">Eğitim Türü Dağılımı</h3>
+                            <span class="text-xs text-slate-400">3 Ana Başlık</span>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="chartTrainingTypes"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 2: TRAINERS PERFORMANCE MATRIX -->
+            <section id="sec-trainers" class="hidden space-y-6">
+                
+                <!-- Trainer Cards Row -->
+                <div id="trainerCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <!-- Dynamic Trainer Cards Inserted Here -->
+                </div>
+
+                <!-- Matrix Table -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-base">Eğitmen & Eğitim Tipi Performans Matrisi</h3>
+                            <p class="text-xs text-slate-500">Kategorilere göre verilen eğitim sayısı ve ulaşılan kişi sayısı</p>
+                        </div>
+                        <button onclick="exportMatrixToCSV()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-3 rounded-lg border border-slate-300 transition">
+                            <i class="fa-solid fa-download mr-1"></i> Dışa Aktar
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead id="matrixTableHead" class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                                <!-- Dynamic matrix headers -->
+                            </thead>
+                            <tbody id="matrixTableBody" class="divide-y divide-slate-200 font-medium text-slate-700">
+                                <!-- Dynamic rows inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 3: PROJECT & LOCATION ANALYTICS -->
+            <section id="sec-analytics" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                        <h3 class="font-bold text-slate-800">Projelere Göre Katılım Dağılımı</h3>
+                        <div class="h-72">
+                            <canvas id="chartProjects"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                        <h3 class="font-bold text-slate-800">Lokasyon / Kampüs Dağılımı</h3>
+                        <p class="text-xs text-slate-400">Gümüşhane, İstanbul, Balıkesir, Adana, İzmir, Diyarbakır</p>
+                        <div class="h-72">
+                            <canvas id="chartLocations"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 4: DETAILED RECORDS TABLE -->
+            <section id="sec-records" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="relative flex-1 max-w-md">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400"></i>
+                            <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Katılımcı, eğitmen, proje ara..." class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-9 pr-4 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="exportRecordsToCSV()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-lg transition shadow-sm flex items-center space-x-1">
+                                <i class="fa-solid fa-file-csv"></i>
+                                <span>CSV / Excel İndir</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
+                                <tr>
+                                    <th class="p-3">Katılımcı Adı</th>
+                                    <th class="p-3">Eğitmen</th>
+                                    <th class="p-3">Eğitim Adı</th>
+                                    <th class="p-3">Proje</th>
+                                    <th class="p-3">Lokasyon</th>
+                                    <th class="p-3">Sözleşme / Kadro</th>
+                                    <th class="p-3">Tarih</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recordsTableBody" class="divide-y divide-slate-200 font-medium">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 5: EXECUTIVE REPORT GENERATOR -->
+            <section id="sec-executive" class="hidden space-y-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">Yönetici Sunum & Rapor Metni</h3>
+                            <p class="text-xs text-slate-500">Aktarılan Excel verilerinize göre otomatik üretilmiş kurumsal özet metni</p>
+                        </div>
+                        <button onclick="copyExecutiveReport()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-4 rounded-lg shadow-sm transition flex items-center space-x-2">
+                            <i class="fa-solid fa-copy"></i>
+                            <span>Metni Kopyala</span>
+                        </button>
+                    </div>
+
+                    <div id="executiveReportContent" class="bg-slate-50 p-6 rounded-xl border border-slate-200 text-slate-700 text-sm leading-relaxed space-y-3 font-normal">
+                        <!-- Dynamic Report Generated Here -->
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- MODAL: Trainer Profile / Report Card -->
+    <div id="trainerModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+                <div class="flex items-center space-x-3">
+                    <div class="w-12 h-12 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-xl shadow">
+                        <i class="fa-solid fa-user-graduate"></i>
+                    </div>
+                    <div>
+                        <h3 id="modalTrainerName" class="text-lg font-bold text-slate-800">Eğitmen Adı</h3>
+                        <p class="text-xs text-slate-500">Eğitmen Performans Karnesi</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('trainerModal')" class="text-slate-400 hover:text-slate-600 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="modalTrainerBody" class="space-y-4 text-xs">
+                <!-- Dynamic Trainer Stats -->
+            </div>
+
+            <div class="pt-2 text-right">
+                <button onclick="closeModal('trainerModal')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-4 py-2 rounded-lg text-xs">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Add New Record -->
+    <div id="addRecordModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 class="font-bold text-slate-800 text-base">Yeni Eğitim Kaydı Ekle</h3>
+                <button onclick="closeModal('addRecordModal')" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="addRecordForm" onsubmit="saveNewRecord(event)" class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Katılımcı Adı Soyadı</label>
+                    <input type="text" id="newParticipant" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Eğitmen</label>
+                    <input type="text" id="newTrainer" required placeholder="Eğitmen Adı" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Eğitim Adı</label>
+                    <select id="newTrainingType" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <option value="Oryantasyon & BG ve İletişim Teknikleri">Oryantasyon & BG ve İletişim Teknikleri</option>
+                        <option value="Oryantasyon & BG">Oryantasyon & BG</option>
+                        <option value="İletişim Teknikleri">İletişim Teknikleri</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Proje</label>
+                        <input type="text" id="newProject" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Lokasyon</label>
+                        <select id="newLocation" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="İstanbul (Flat Ofis)">İstanbul (Flat Ofis)</option>
+                            <option value="İstanbul (Nida Kule)">İstanbul (Nida Kule)</option>
+                            <option value="Gümüşhane">Gümüşhane</option>
+                            <option value="Balıkesir">Balıkesir</option>
+                            <option value="Adana">Adana</option>
+                            <option value="İzmir">İzmir</option>
+                            <option value="Diyarbakır">Diyarbakır</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Sözleşme / Kadro</label>
+                        <select id="newContract" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="Bordro">Bordro</option>
+                            <option value="İşkur">İşkur</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Tarih / Ay</label>
+                        <input type="text" id="newDate" value="01.08.2026" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="pt-3 flex justify-end space-x-2">
+                    <button type="button" onclick="closeModal('addRecordModal')" class="bg-slate-200 text-slate-700 font-semibold px-4 py-2 rounded-lg">İptal</button>
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg shadow">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // STRICT ALLOWED LOCATIONS
+        const ALLOWED_LOCATIONS = [
+            "Gümüşhane",
+            "İstanbul (Flat Ofis)",
+            "İstanbul (Nida Kule)",
+            "Balıkesir",
+            "Adana",
+            "İzmir",
+            "Diyarbakır"
+        ];
+
+        // STRICT ALLOWED TRAINING TYPES
+        const ALLOWED_TRAINING_TYPES = [
+            "Oryantasyon & BG ve İletişim Teknikleri",
+            "Oryantasyon & BG",
+            "İletişim Teknikleri"
+        ];
+
+        // STRICT ALLOWED CONTRACT TYPES
+        const ALLOWED_CONTRACT_TYPES = [
+            "Bordro",
+            "İşkur"
+        ];
+
+        // GLOBAL DATA STATE
+        let allRecords = [];
+        let filteredRecords = [];
+        let chartInstances = {};
+
+        // NORMALIZATION HELPERS
+        function normalizeLocation(rawLoc) {
+            if (!rawLoc) return "İstanbul (Flat Ofis)";
+            const str = String(rawLoc).toLowerCase().trim();
+            if (str.includes("gümüşhane") || str.includes("gumushane")) return "Gümüşhane";
+            if (str.includes("flat")) return "İstanbul (Flat Ofis)";
+            if (str.includes("nida")) return "İstanbul (Nida Kule)";
+            if (str.includes("istanbul") || str.includes("İstanbul")) return "İstanbul (Flat Ofis)";
+            if (str.includes("balıkesir") || str.includes("balikesir")) return "Balıkesir";
+            if (str.includes("adana")) return "Adana";
+            if (str.includes("izmir") || str.includes("İzmir")) return "İzmir";
+            if (str.includes("diyarbakır") || str.includes("diyarbakir")) return "Diyarbakır";
+            
+            // Match against allowed list directly
+            const exactMatch = ALLOWED_LOCATIONS.find(l => l.toLowerCase() === str);
+            if (exactMatch) return exactMatch;
+
+            return "İstanbul (Flat Ofis)";
+        }
+
+        function normalizeTrainingType(rawType) {
+            if (!rawType) return "Oryantasyon & BG";
+            const str = String(rawType).toLowerCase().trim();
+            
+            if ((str.includes("oryantasyon") || str.includes("bg")) && (str.includes("iletişim") || str.includes("iletisim"))) {
+                return "Oryantasyon & BG ve İletişim Teknikleri";
+            }
+            if (str.includes("oryantasyon") || str.includes("bg")) {
+                return "Oryantasyon & BG";
+            }
+            if (str.includes("iletişim") || str.includes("iletisim")) {
+                return "İletişim Teknikleri";
+            }
+
+            // Check exact string
+            if (rawType === "Oryantasyon & BG ve İletişim Teknikleri" || rawType === "Oryantasyon & BG" || rawType === "İletişim Teknikleri") {
+                return rawType;
+            }
+
+            return "Oryantasyon & BG";
+        }
+
+        function normalizeContract(rawContract) {
+            if (!rawContract) return "Bordro";
+            const str = String(rawContract).toLowerCase().trim();
+            if (str.includes("işkur") || str.includes("iskur")) return "İşkur";
+            return "Bordro";
+        }
+
+        // GENERATE CLEAN DEFAULT DATA
+        function generateDefaultRecords() {
+            const trainers = ["Aydan Baş", "Müge Seda Solgun", "Gamze Güneş", "Özlem Rençber", "Cansu Nalbant"];
+            const projects = ["AJet", "Sompo Sigorta", "Sigortam.net", "Türk Hava Yolları", "Vodafone", "Trendyol", "Garanti BBVA"];
+            const months = ["Haziran", "Temmuz", "Ağustos"];
+            
+            const records = [];
+            let idCounter = 1;
+
+            trainers.forEach((trainer, tIdx) => {
+                projects.forEach((project, pIdx) => {
+                    ALLOWED_TRAINING_TYPES.forEach((ttype, typeIdx) => {
+                        ALLOWED_LOCATIONS.forEach((loc, lIdx) => {
+                            const contract = (idCounter % 3 === 0) ? "İşkur" : "Bordro";
+                            const month = months[(tIdx + pIdx + typeIdx) % months.length];
+                            
+                            records.push({
+                                id: `REC-${idCounter++}`,
+                                participant: `Katılımcı ${idCounter}`,
+                                trainer: trainer,
+                                trainingType: ttype,
+                                project: project,
+                                location: loc,
+                                contract: contract,
+                                month: month,
+                                date: `15.0${(months.indexOf(month) + 6)}2026`
+                            });
+                        });
+                    });
+                });
+            });
+
+            return records;
+        }
+
+        // TRIGGER FILE DIALOG
+        function triggerFileInput() {
+            document.getElementById('excelFileInput').click();
+        }
+
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('dropZone');
+            if (!dropZone) return;
+            
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.add('drop-zone--over'), false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.remove('drop-zone--over'), false);
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files && files.length > 0) {
+                    processExcelFile(files[0]);
+                }
+            });
+        }
+
+        // READ & PARSE EXCEL FILE DYNAMICALLY
+        function handleExcelUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                processExcelFile(file);
+            }
+        }
+
+        function processExcelFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const json = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+                    if (json && json.length > 0) {
+                        parseRawExcelJson(json, file.name);
+                    } else {
+                        showNotification("Yüklenen Excel dosyasında veri bulunamadı.");
+                    }
+                } catch (err) {
+                    console.error("Excel Okuma Hatası:", err);
+                    showNotification("Excel dosyası okunurken bir hata oluştu. Lütfen geçerli bir .xlsx dosyası seçiniz.");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseRawExcelJson(json, fileName) {
+            allRecords = json.map((row, idx) => {
+                const keys = Object.keys(row);
+
+                const findVal = (possibleHeaders) => {
+                    for (let ph of possibleHeaders) {
+                        const matchKey = keys.find(k => k.toLowerCase().trim() === ph.toLowerCase().trim() || k.toLowerCase().trim().includes(ph.toLowerCase().trim()));
+                        if (matchKey && row[matchKey] !== undefined && row[matchKey] !== "") {
+                            return String(row[matchKey]).trim();
+                        }
+                    }
+                    return "";
+                };
+
+                const participant = findVal(['Katılımcı', 'Katılımcı Adı', 'Ad Soyad', 'AD SOYAD', 'Katılımcı Adı Soyadı', 'Personel', 'İsim', 'Öğrenci']) || `Katılımcı ${idx + 1}`;
+                const trainer = findVal(['Eğitmen', 'EĞİTMEN', 'Eğitmen Adı', 'Eğitici', 'Öğretmen', 'Trainer']) || 'Belirtilmedi';
+                const rawTrainingType = findVal(['Eğitim Adı', 'EĞİTİM ADI', 'Eğitim Tipi', 'Eğitim', 'Eğitim Konusu', 'Konu']);
+                const project = findVal(['Proje', 'PROJE', 'Proje Adı', 'Müşteri', 'Birim', 'Departman']) || 'Genel Proje';
+                const rawLocation = findVal(['Kampüs', 'Lokasyon', 'LOKASYON', 'Şehir', 'Ofis', 'Yer']);
+                const rawContract = findVal(['Çalışma Tipi (İşkur-Bordro)', 'Sözleşme', 'Sözleşme Türü', 'Kadro', 'Çalışma Tipi', 'İstihdam', 'Statü']);
+                let date = findVal(['Eğitim Tarihi', 'Tarih', 'TARİH', 'Başlangıç Tarihi']) || '';
+                let month = findVal(['Ay', 'AY', 'Dönem']) || '';
+
+                if (!month && date) {
+                    if (date.includes('06') || date.toLowerCase().includes('haz')) month = 'Haziran';
+                    else if (date.includes('07') || date.toLowerCase().includes('tem')) month = 'Temmuz';
+                    else if (date.includes('08') || date.toLowerCase().includes('ağu')) month = 'Ağustos';
+                    else month = 'Genel Dönem';
+                } else if (!month) {
+                    month = 'Genel Dönem';
+                }
+
+                if (!date) date = month;
+
+                return {
+                    id: `REC-${idx + 1}`,
+                    participant,
+                    trainer,
+                    trainingType: normalizeTrainingType(rawTrainingType),
+                    project,
+                    location: normalizeLocation(rawLocation),
+                    contract: normalizeContract(rawContract),
+                    month,
+                    date
+                };
+            });
+
+            // Save to LocalStorage for persistence
+            try {
+                localStorage.setItem('portal_excel_records', JSON.stringify(allRecords));
+                localStorage.setItem('portal_excel_filename', fileName);
+            } catch(e) {}
+
+            updateDataStatusBanner(fileName, allRecords.length);
+            populateDynamicDropdowns();
+            applyFilters();
+        }
+
+        function updateDataStatusBanner(fileName, recordCount) {
+            const badge = document.getElementById('dataStatusBadge');
+            const subtext = document.getElementById('sidebarSubtext');
+            const uploadBtnLabel = document.getElementById('uploadBtnLabel');
+
+            if (badge) {
+                badge.className = "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] px-2 py-0.5 rounded-full font-bold";
+                badge.textContent = `Aktarıldı: ${recordCount} Kayıt (${fileName})`;
+            }
+            if (subtext) subtext.textContent = `${recordCount} Kayıt Yüklendi`;
+            if (uploadBtnLabel) uploadBtnLabel.textContent = "Yeni Excel Yükle";
+        }
+
+        function populateDynamicDropdowns() {
+            const getUnique = (key) => [...new Set(allRecords.map(r => r[key]).filter(Boolean))].sort();
+
+            populateSelect('filterProject', getUnique('project'), 'Tüm Projeler');
+            populateSelect('filterLocation', ALLOWED_LOCATIONS, 'Tüm Lokasyonlar');
+            populateSelect('filterMonth', getUnique('month'), 'Tüm Dönemler');
+            populateSelect('filterTrainer', getUnique('trainer'), 'Tüm Eğitmenler');
+            populateSelect('filterTrainingType', ALLOWED_TRAINING_TYPES, 'Tüm Eğitimler');
+            populateSelect('filterContract', ALLOWED_CONTRACT_TYPES, 'Tüm Türler');
+        }
+
+        function populateSelect(id, items, defaultLabel) {
+            const select = document.getElementById(id);
+            if (!select) return;
+            const currentVal = select.value;
+            select.innerHTML = `<option value="ALL">${defaultLabel}</option>`;
+            items.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item;
+                opt.textContent = item;
+                select.appendChild(opt);
+            });
+            if (items.includes(currentVal)) select.value = currentVal;
+        }
+
+        function switchTab(tabId) {
+            const sections = ['overview', 'trainers', 'analytics', 'records', 'executive'];
+            sections.forEach(s => {
+                const sec = document.getElementById(`sec-${s}`);
+                const nav = document.getElementById(`nav-${s}`);
+                if (sec && nav) {
+                    if (s === tabId) {
+                        sec.classList.remove('hidden');
+                        nav.classList.add('active');
+                    } else {
+                        sec.classList.add('hidden');
+                        nav.classList.remove('active');
+                    }
+                }
+            });
+
+            const titles = {
+                'overview': 'Genel Bakış & KPI',
+                'trainers': 'Eğitmen Performans Matrisi',
+                'analytics': 'Proje & Lokasyon Analizi',
+                'records': 'Detaylı Veri Listesi',
+                'executive': 'Yönetici Rapor Özeti'
+            };
+            
+            const pageTitle = document.getElementById('pageTitle');
+            if (pageTitle && titles[tabId]) pageTitle.textContent = titles[tabId];
+
+            if (tabId === 'overview' || tabId === 'analytics') {
+                renderCharts();
+            }
+        }
+
+        function applyFilters() {
+            const p = document.getElementById('filterProject')?.value || 'ALL';
+            const l = document.getElementById('filterLocation')?.value || 'ALL';
+            const m = document.getElementById('filterMonth')?.value || 'ALL';
+            const t = document.getElementById('filterTrainer')?.value || 'ALL';
+            const tt = document.getElementById('filterTrainingType')?.value || 'ALL';
+            const c = document.getElementById('filterContract')?.value || 'ALL';
+            const search = document.getElementById('searchInput')?.value.toLowerCase() || "";
+
+            filteredRecords = allRecords.filter(r => {
+                if (p !== 'ALL' && r.project !== p) return false;
+                if (l !== 'ALL' && r.location !== l) return false;
+                if (m !== 'ALL' && r.month !== m) return false;
+                if (t !== 'ALL' && r.trainer !== t) return false;
+                if (tt !== 'ALL' && r.trainingType !== tt) return false;
+                if (c !== 'ALL' && r.contract !== c) return false;
+                
+                if (search) {
+                    const match = r.participant.toLowerCase().includes(search) ||
+                                  r.trainer.toLowerCase().includes(search) ||
+                                  r.project.toLowerCase().includes(search) ||
+                                  r.location.toLowerCase().includes(search) ||
+                                  r.trainingType.toLowerCase().includes(search);
+                    if (!match) return false;
+                }
+                return true;
+            });
+
+            const badge = document.getElementById('recordBadge');
+            if (badge) badge.textContent = `${filteredRecords.length} Kayıt`;
+
+            renderKPIs();
+            renderTrainerCards();
+            renderMatrixTable();
+            renderRecordsTable();
+            renderExecutiveReport();
+            renderCharts();
+        }
+
+        function resetFilters() {
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val;
+            };
+
+            setVal('filterProject', 'ALL');
+            setVal('filterLocation', 'ALL');
+            setVal('filterMonth', 'ALL');
+            setVal('filterTrainer', 'ALL');
+            setVal('filterTrainingType', 'ALL');
+            setVal('filterContract', 'ALL');
+            setVal('searchInput', '');
+            
+            applyFilters();
+        }
+
+        function renderKPIs() {
+            const totalParticipants = filteredRecords.length;
+            
+            // Dynamic contract counts
+            const contractCounts = {};
+            filteredRecords.forEach(r => {
+                contractCounts[r.contract] = (contractCounts[r.contract] || 0) + 1;
+            });
+
+            const badgesContainer = document.getElementById('kpiContractBadges');
+            if (badgesContainer) {
+                badgesContainer.innerHTML = '';
+                Object.keys(contractCounts).forEach(cKey => {
+                    const span = document.createElement('span');
+                    span.className = "bg-slate-100 text-slate-800 font-bold px-2 py-0.5 rounded border border-slate-200 text-[11px]";
+                    span.textContent = `${cKey}: ${contractCounts[cKey]}`;
+                    badgesContainer.appendChild(span);
+                });
+            }
+
+            // Session grouping
+            const sessionSet = new Set(filteredRecords.map(r => `${r.trainer}-${r.trainingType}-${r.date}`));
+            const totalSessions = sessionSet.size || (totalParticipants > 0 ? 1 : 0);
+
+            const activeTrainers = new Set(filteredRecords.map(r => r.trainer)).size;
+            const avgClassSize = totalSessions > 0 ? (totalParticipants / totalSessions).toFixed(1) : 0;
+
+            const setTxt = (id, txt) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = txt;
+            };
+
+            setTxt('kpiTotalParticipants', totalParticipants);
+            setTxt('kpiTotalSessions', totalSessions);
+            setTxt('kpiActiveTrainers', activeTrainers);
+            setTxt('kpiAvgClassSize', avgClassSize);
+        }
+
+        function renderTrainerCards() {
+            const container = document.getElementById('trainerCardsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const trainers = [...new Set(filteredRecords.map(r => r.trainer))].sort();
+
+            if (trainers.length === 0) {
+                container.innerHTML = `<div class="col-span-full p-4 text-center text-slate-400 text-xs">Görüntülenecek eğitmen verisi bulunamadı. Lütfen Excel yükleyiniz.</div>`;
+                return;
+            }
+
+            trainers.forEach(trainer => {
+                const trainerRecs = filteredRecords.filter(r => r.trainer === trainer);
+                const count = trainerRecs.length;
+                const sessions = new Set(trainerRecs.map(r => `${r.trainingType}-${r.date}`)).size;
+
+                const initials = trainer.split(' ').map(n=>n[0]).join('').substring(0, 3).toUpperCase();
+
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md transition";
+                card.onclick = () => openTrainerModal(trainer);
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="w-8 h-8 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center font-bold text-xs">
+                            ${initials || 'EĞ'}
+                        </div>
+                        <span class="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded">${sessions} Oturum</span>
+                    </div>
+                    <h4 class="font-bold text-slate-800 text-sm truncate" title="${trainer}">${trainer}</h4>
+                    <p class="text-xs text-slate-500 mt-1"><span class="font-extrabold text-blue-600 text-lg">${count}</span> Katılımcı</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderMatrixTable() {
+            const tbody = document.getElementById('matrixTableBody');
+            const thead = document.getElementById('matrixTableHead');
+            if (!tbody || !thead) return;
+            tbody.innerHTML = '';
+            thead.innerHTML = '';
+
+            const trainers = [...new Set(filteredRecords.map(r => r.trainer))].sort();
+
+            if (trainers.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-400">Veri bulunamadı.</td></tr>`;
+                return;
+            }
+
+            // Build Dynamic Table Header
+            let headHtml = `<tr><th class="p-4">Eğitmen Adı</th>`;
+            ALLOWED_TRAINING_TYPES.forEach(tt => {
+                headHtml += `<th class="p-4 text-center">${tt}</th>`;
+            });
+            headHtml += `
+                <th class="p-4 text-center bg-blue-50 text-blue-900">Toplam Oturum</th>
+                <th class="p-4 text-center bg-indigo-50 text-indigo-900">Toplam Katılımcı</th>
+            </tr>`;
+            thead.innerHTML = headHtml;
+
+            // Build Rows
+            trainers.forEach(trainer => {
+                const tRecs = filteredRecords.filter(r => r.trainer === trainer);
+                
+                let rowHtml = `<td class="p-4 font-bold text-slate-800 flex items-center space-x-2">
+                    <span class="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
+                    <span class="truncate">${trainer}</span>
+                </td>`;
+
+                let totalTrainerSessions = 0;
+                let totalTrainerParticipants = 0;
+
+                ALLOWED_TRAINING_TYPES.forEach(type => {
+                    const typeRecs = tRecs.filter(r => r.trainingType === type);
+                    const pCount = typeRecs.length;
+                    const sCount = new Set(typeRecs.map(r => r.date)).size;
+
+                    totalTrainerSessions += sCount;
+                    totalTrainerParticipants += pCount;
+
+                    rowHtml += `
+                        <td class="p-4 text-center">
+                            <span class="font-bold text-slate-800">${pCount}</span>
+                            <span class="text-[11px] text-slate-400 block">${sCount} Sınıf</span>
+                        </td>
+                    `;
+                });
+
+                rowHtml += `
+                    <td class="p-4 text-center font-bold bg-blue-50/50 text-blue-900">${totalTrainerSessions}</td>
+                    <td class="p-4 text-center font-extrabold bg-indigo-50/50 text-indigo-900 text-base">${totalTrainerParticipants}</td>
+                `;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = rowHtml;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderRecordsTable() {
+            const tbody = document.getElementById('recordsTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            if (filteredRecords.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">Aranan kriterlere uygun kayıt bulunamadı.</td></tr>`;
+                return;
+            }
+
+            filteredRecords.slice(0, 150).forEach(r => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition";
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold text-slate-800">${r.participant}</td>
+                    <td class="p-3 text-slate-600">${r.trainer}</td>
+                    <td class="p-3 text-slate-600 font-bold text-blue-700">${r.trainingType}</td>
+                    <td class="p-3"><span class="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded text-[10px]">${r.project}</span></td>
+                    <td class="p-3 text-slate-600">${r.location}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.contract === 'İşkur' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'} border border-slate-200">
+                            ${r.contract}
+                        </span>
+                    </td>
+                    <td class="p-3 text-slate-500">${r.date}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderExecutiveReport() {
+            const container = document.getElementById('executiveReportContent');
+            if (!container) return;
+            const total = filteredRecords.length;
+
+            if (total === 0) {
+                container.innerHTML = `<p class="text-slate-400">Rapor oluşturmak için lütfen geçerli bir Excel dosyası yükleyiniz.</p>`;
+                return;
+            }
+
+            const trainers = [...new Set(filteredRecords.map(r => r.trainer))];
+            const topTrainerObj = trainers.map(t => ({ name: t, count: filteredRecords.filter(r => r.trainer === t).length }))
+                                          .sort((a,b) => b.count - a.count)[0];
+
+            const projects = [...new Set(filteredRecords.map(r => r.project))];
+            const locations = [...new Set(filteredRecords.map(r => r.location))];
+
+            container.innerHTML = `
+                <p><strong>Sayın Yöneticim,</strong></p>
+                <p>Eğitim Analiz Portalı üzerinden aktarılan veriler ışığında güncel rapor özeti aşağıda bilgilerinize sunulmuştur:</p>
+                <ul class="list-disc pl-5 space-y-1.5">
+                    <li>İncelenen dönem / filtre kapsamındaki <strong>toplam katılımcı sayısı ${total} kişidir</strong>.</li>
+                    <li>Süreçte aktif olarak görev alan <strong>eğitmen sayısı ${trainers.length}</strong> olup, en yüksek katılımcı hacmine ulaşan eğitmenimiz <strong>${topTrainerObj ? topTrainerObj.name : '-'}</strong> (${topTrainerObj ? topTrainerObj.count : 0} katılımcı) olmuştur.</li>
+                    <li>Eğitimlerimiz <strong>${projects.length} farklı projede</strong> ve <strong>${locations.length} aktif lokasyonda</strong> (Gümüşhane, İstanbul, Balıkesir, Adana, İzmir, Diyarbakır) başarıyla yürütülmektedir.</li>
+                    <li>Eğitim içerikleri 3 ana kategoriye (Oryantasyon & BG ve İletişim Teknikleri, Oryantasyon & BG, İletişim Teknikleri) ayrılmış olup Bordro ve İşkur kadro modelleriyle yürütülmektedir.</li>
+                </ul>
+                <p>Detaylı kırılımları ve metrikleri portal üzerindeki interaktif grafikler ve filtreler aracılığıyla anlık olarak takip edebilirsiniz.</p>
+            `;
+        }
+
+        function renderCharts() {
+            const initChart = (id, config) => {
+                if (chartInstances[id]) chartInstances[id].destroy();
+                const ctx = document.getElementById(id);
+                if (ctx) chartInstances[id] = new Chart(ctx, config);
+            };
+
+            // 1. Chart Trainers
+            const trainers = [...new Set(filteredRecords.map(r => r.trainer))].sort();
+            const trainerCounts = trainers.map(t => filteredRecords.filter(r => r.trainer === t).length);
+            initChart('chartTrainers', {
+                type: 'bar',
+                data: {
+                    labels: trainers.length > 0 ? trainers : ['Veri Yok'],
+                    datasets: [{
+                        label: 'Katılımcı Sayısı',
+                        data: trainerCounts.length > 0 ? trainerCounts : [0],
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // 2. Chart Training Types (Strict 3 Categories)
+            const typeCounts = ALLOWED_TRAINING_TYPES.map(tt => filteredRecords.filter(r => r.trainingType === tt).length);
+            initChart('chartTrainingTypes', {
+                type: 'doughnut',
+                data: {
+                    labels: ALLOWED_TRAINING_TYPES,
+                    datasets: [{
+                        data: typeCounts,
+                        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // 3. Chart Projects
+            const projects = [...new Set(filteredRecords.map(r => r.project))].sort();
+            const projCounts = projects.map(p => filteredRecords.filter(r => r.project === p).length);
+            initChart('chartProjects', {
+                type: 'bar',
+                data: {
+                    labels: projects.length > 0 ? projects : ['Veri Yok'],
+                    datasets: [{
+                        label: 'Katılımcı',
+                        data: projCounts.length > 0 ? projCounts : [0],
+                        backgroundColor: '#8b5cf6',
+                        borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // 4. Chart Locations (Strict allowed locations)
+            const locCounts = ALLOWED_LOCATIONS.map(l => filteredRecords.filter(r => r.location === l).length);
+            initChart('chartLocations', {
+                type: 'pie',
+                data: {
+                    labels: ALLOWED_LOCATIONS,
+                    datasets: [{
+                        data: locCounts,
+                        backgroundColor: ['#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#64748b']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        }
+
+        function openTrainerModal(trainerName) {
+            const nameEl = document.getElementById('modalTrainerName');
+            if (nameEl) nameEl.textContent = trainerName;
+
+            const tRecs = allRecords.filter(r => r.trainer === trainerName);
+            const totalP = tRecs.length;
+            
+            const contractBreakdown = {};
+            tRecs.forEach(r => {
+                contractBreakdown[r.contract] = (contractBreakdown[r.contract] || 0) + 1;
+            });
+
+            let contractStr = Object.keys(contractBreakdown).map(k => `${k}: ${contractBreakdown[k]}`).join(' | ');
+
+            const body = document.getElementById('modalTrainerBody');
+            if (body) {
+                body.innerHTML = `
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <span class="text-slate-400 uppercase text-[10px] font-bold">Toplam Katılımcı</span>
+                            <p class="text-xl font-extrabold text-slate-800">${totalP}</p>
+                        </div>
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <span class="text-slate-400 uppercase text-[10px] font-bold">Kadro Dağılımı</span>
+                            <p class="text-xs font-bold text-slate-700 mt-1">${contractStr || 'Belirtilmedi'}</p>
+                        </div>
+                    </div>
+                `;
+            }
+            openModal('trainerModal');
+        }
+
+        function saveNewRecord(e) {
+            e.preventDefault();
+            const newRec = {
+                id: `REC-${allRecords.length + 1}`,
+                participant: document.getElementById('newParticipant').value,
+                trainer: document.getElementById('newTrainer').value,
+                trainingType: normalizeTrainingType(document.getElementById('newTrainingType').value),
+                project: document.getElementById('newProject').value,
+                location: normalizeLocation(document.getElementById('newLocation').value),
+                contract: normalizeContract(document.getElementById('newContract').value),
+                month: "Ağustos",
+                date: document.getElementById('newDate').value
+            };
+
+            allRecords.unshift(newRec);
+            populateDynamicDropdowns();
+            applyFilters();
+            closeModal('addRecordModal');
+            document.getElementById('addRecordForm').reset();
+            showNotification("Yeni eğitim kaydı başarıyla eklendi.");
+        }
+
+        function copyExecutiveReport() {
+            const text = document.getElementById('executiveReportContent')?.innerText;
+            if (text) {
+                document.execCommand('copy');
+                showNotification("Rapor metni panoya kopyalandı!");
+            }
+        }
+
+        function exportMatrixToCSV() {
+            let csv = 'Eğitmen,Eğitim Adı,Katılımcı Sayısı\n';
+            const trainers = [...new Set(filteredRecords.map(r => r.trainer))];
+            trainers.forEach(t => {
+                const recs = filteredRecords.filter(r => r.trainer === t);
+                csv += `"${t}",Tüm Eğitimler,${recs.length}\n`;
+            });
+
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", "egitmen_performans_matrisi.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function exportRecordsToCSV() {
+            let csv = 'Katılımcı,Eğitmen,Eğitim Adı,Proje,Lokasyon,Sözleşme,Tarih\n';
+            filteredRecords.forEach(r => {
+                csv += `"${r.participant}","${r.trainer}","${r.trainingType}","${r.project}","${r.location}","${r.contract}","${r.date}"\n`;
+            });
+
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", "egitim_analiz_detayli_listesi.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function showNotification(msg) {
+            const toast = document.createElement('div');
+            toast.className = "fixed bottom-5 right-5 bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-2xl z-50 flex items-center space-x-2 border border-slate-700 animate-bounce";
+            toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i> <span>${msg}</span>`;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 3000);
+        }
+
+        window.onload = function() {
+            setupDragAndDrop();
+
+            try {
+                const savedRecords = localStorage.getItem('portal_excel_records');
+                const savedFileName = localStorage.getItem('portal_excel_filename');
+
+                if (savedRecords) {
+                    const parsed = JSON.parse(savedRecords);
+                    if (parsed && parsed.length > 0) {
+                        allRecords = parsed.map(r => ({
+                            ...r,
+                            location: normalizeLocation(r.location),
+                            trainingType: normalizeTrainingType(r.trainingType),
+                            contract: normalizeContract(r.contract)
+                        }));
+                        updateDataStatusBanner(savedFileName || 'Eğitim Analiz Raporu.xlsx', allRecords.length);
+                        populateDynamicDropdowns();
+                        applyFilters();
+                        return;
+                    }
+                }
+            } catch(e) {}
+
+            // Load default clean data
+            allRecords = generateDefaultRecords();
+            populateDynamicDropdowns();
+            applyFilters();
+        };
+    </script>
+</body>
+</html>
